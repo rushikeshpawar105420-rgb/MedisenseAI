@@ -1,0 +1,19 @@
+Terminal Tab 1 — Start Backend
+powershell
+cd C:\Users\LENOVO\Desktop\sepsis_project\backend
+uvicorn main:app --reload --port 8000
+
+Wait until you see:
+Simulation engine started — running every 30 seconds
+[HH:MM:SS] Running predictions for 12 patients...
+Uvicorn running on http://127.0.0.1:8000
+Leave this terminal running. Do not close it.
+________________________________________
+Terminal Tab 2 — Start Frontend
+Click + in terminal panel to open new tab. Then:
+powershell
+cd C:\Users\LENOVO\Desktop\sepsis_project\frontend
+npm run dev
+Wait until you see:
+Then in browser 
+http://localhost:5173/

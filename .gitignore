@@ -1,0 +1,22 @@
+# Environment / secrets
+.env
+.env.txt
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+sepsis-env/
+
+# Node
+node_modules/
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log

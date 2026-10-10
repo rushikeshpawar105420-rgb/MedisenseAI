@@ -4,7 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.db.base import get_db
 from app.db.models.user import User
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_patient_access
+from app.db.models.patient import Patient
 from app.repositories.prediction_repo import PredictionRepo
 from app.schemas.prediction import PredictionResponse, TimelinePoint
 from app.db.models.prediction import Prediction as PredictionModel
@@ -19,14 +20,24 @@ IST = ZoneInfo("Asia/Kolkata")
 router = APIRouter()
 
 @router.get("/latest/{patient_id}", response_model=PredictionResponse)
-def get_latest(patient_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_latest(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: Patient = Depends(require_patient_access),
+):
     pred = PredictionRepo(db).get_latest_by_patient(patient_id)
     if not pred:
         raise HTTPException(status_code=404, detail="No predictions found")
     return pred
 
 @router.get("/timeline/{patient_id}", response_model=List[TimelinePoint])
-def get_timeline(patient_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_timeline(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: Patient = Depends(require_patient_access),
+):
     history = PredictionRepo(db).get_history(patient_id, limit=50)
     return [
         TimelinePoint(
@@ -50,7 +61,12 @@ def explain(prediction_id: str, db: Session = Depends(get_db), current_user: Use
     }
 
 @router.get("/24hr-report/{patient_id}")
-def get_24hr_report(patient_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_24hr_report(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: Patient = Depends(require_patient_access),
+):
     """
     Rolling clinical summary based on latest available prediction timestamp.
     Windows: Last 1h, 3h, 6h, 24h — calculated from latest prediction, NOT wall clock.
@@ -341,7 +357,13 @@ def get_24hr_report(patient_id: str, db: Session = Depends(get_db), current_user
 
 
 @router.get("/journey/{patient_id}")
-def get_patient_journey(patient_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+def get_patient_journey(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _: Patient = Depends(require_patient_access),
+):
+    
     from app.db.models.observation import Observation
     from app.db.models.alert import Alert
     from app.repositories.prediction_repo import _parse_uuid

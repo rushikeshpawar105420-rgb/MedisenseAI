@@ -1,4 +1,13 @@
-﻿export default function PatientCard({ patient, risk, probability, onClick }) {
+﻿import type { Patient, RiskLevel } from '../types'
+
+interface PatientCardProps {
+  patient: Patient
+  risk: RiskLevel
+  probability: number
+  onClick: () => void
+}
+
+export default function PatientCard({ patient, risk, probability, onClick }: PatientCardProps) {
   const isCritical = risk === 'CRITICAL'
   const isHigh = risk === 'HIGH'
   const isMedium = risk === 'MEDIUM'

@@ -25,6 +25,8 @@ from app.db.models.patient import Patient, PatientStatus
 from app.db.models.prediction import Prediction
 from app.db.models.user import User, UserRole
 from app.repositories.alert_repo import AlertRepo
+from app.repositories.appointment_repo import AppointmentRepo
+from app.repositories.instruction_repo import InstructionRepo
 from app.repositories.patient_repo import PatientRepo
 from app.repositories.prediction_repo import PredictionRepo, _parse_uuid
 from app.schemas.doctor import (
@@ -33,11 +35,20 @@ from app.schemas.doctor import (
     DoctorPatientListItem,
     DoctorTimelinePoint,
 )
+from app.schemas.doctor import (
+    AppointmentResponse,
+    DoctorAlertResponse,
+    DoctorPatientDetailResponse,
+    DoctorPatientListItem,
+    DoctorTimelinePoint,
+    InstructionCreateRequest,
+    InstructionResponse,
+)
 from app.core.clinical_features import enrich_top_features
-from app.core.deps import require_role
+from app.core.deps import require_role, require_patient_access, get_visible_patients
 from app.core.security import decode_access_token, JWTError
 from app.repositories.user_repo import UserRepo
-from app.websocket.connection_manager import ConnectionManager
+from app.websocket.connection_manager import ConnectionManager, event_bus
 
 IST = ZoneInfo("Asia/Kolkata")
 router = APIRouter()
@@ -77,13 +88,15 @@ def _avg_risk_24h(db: Session, patient_id: uuid.UUID) -> Optional[float]:
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.get("/patients", response_model=List[DoctorPatientListItem])
-def list_doctor_patients(db: Session = Depends(get_db), _: User = _doctor_only):
+def list_doctor_patients(db: Session = Depends(get_db), current_user: User = _doctor_only):
     """
-    Returns all active patients sorted by current risk score DESC.
+    Returns all active patients sorted by current risk score DESC, filtered
+    to patients assigned to this doctor (ADMIN sees all).
     Each row includes the current risk, 24-hr average, bed number, and last
     updated timestamp — all computed from existing prediction records.
     """
     patients = PatientRepo(db).get_all_active()
+    patients = get_visible_patients(patients, current_user, db)
 
     rows: List[DoctorPatientListItem] = []
     for patient in patients:
@@ -124,7 +137,12 @@ def list_doctor_patients(db: Session = Depends(get_db), _: User = _doctor_only):
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.get("/patient/{patient_id}", response_model=DoctorPatientDetailResponse)
-def get_doctor_patient(patient_id: str, db: Session = Depends(get_db), _: User = _doctor_only):
+def get_doctor_patient(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    _: User = _doctor_only,
+    __: Patient = Depends(require_patient_access),
+):
     """Full patient summary with latest prediction for the detail page header."""
     pid = _parse_uuid(patient_id)
     patient = db.query(Patient).filter(Patient.id == pid).first()
@@ -158,7 +176,12 @@ def get_doctor_patient(patient_id: str, db: Session = Depends(get_db), _: User =
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.get("/patient/{patient_id}/timeline", response_model=List[DoctorTimelinePoint])
-def get_doctor_timeline(patient_id: str, db: Session = Depends(get_db), _: User = _doctor_only):
+def get_doctor_timeline(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    _: User = _doctor_only,
+    __: Patient = Depends(require_patient_access),
+):
     """Risk timeline — delegates to existing PredictionRepo.get_history."""
     history = PredictionRepo(db).get_history(patient_id, limit=50)
     return [
@@ -176,7 +199,12 @@ def get_doctor_timeline(patient_id: str, db: Session = Depends(get_db), _: User 
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.get("/patient/{patient_id}/report")
-def get_doctor_report(patient_id: str, db: Session = Depends(get_db), _: User = _doctor_only):
+def get_doctor_report(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    _: User = _doctor_only,
+    __: Patient = Depends(require_patient_access),
+):
     """
     24-hour clinical report — reuses the same logic as /api/predictions/24hr-report.
     No duplication: we call the existing router function via an internal import.
@@ -190,7 +218,12 @@ def get_doctor_report(patient_id: str, db: Session = Depends(get_db), _: User = 
 # ─────────────────────────────────────────────────────────────────────────────
 
 @router.get("/patient/{patient_id}/factors")
-def get_doctor_factors(patient_id: str, db: Session = Depends(get_db), _: User = _doctor_only):
+def get_doctor_factors(
+    patient_id: str,
+    db: Session = Depends(get_db),
+    _: User = _doctor_only,
+    __: Patient = Depends(require_patient_access),
+):
     """
     AI / SHAP contributing factors for the latest prediction.
     Sorted by absolute shap_impact DESC.
@@ -355,3 +388,120 @@ async def doctor_alerts_ws(websocket: WebSocket, token: str | None = None, db: S
 
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)
+
+# ─────────────────────────────────────────────────────────────────────────────
+# POST /api/doctor/patient/{id}/instruction
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.post(
+    "/patient/{patient_id}/instruction",
+    response_model=InstructionResponse,
+    status_code=201,
+)
+def create_patient_instruction(
+    patient_id: str,
+    payload: InstructionCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = _doctor_only,
+    __: Patient = Depends(require_patient_access),
+):
+    """
+    Doctor sends a patient-specific instruction to nursing/admin staff.
+    Reuses the existing `instructions` table (Phase 1) with patient_id set.
+    require_patient_access() ensures the doctor can only message about a
+    patient they are actually assigned to — same guard used by the
+    existing detail/timeline/report/factors routes.
+    """
+
+    pid = _parse_uuid(patient_id)
+    instruction = InstructionRepo(db).create(
+        {
+            "sender_id": current_user.id,
+            "recipient_role": payload.recipient_role,
+            "patient_id": pid,
+            "message": payload.message,
+        }
+    )
+    event_bus.publish(
+        {
+            "event": "instruction",
+            "patient_id": str(instruction.patient_id) if instruction.patient_id else None,
+            "recipient_role": instruction.recipient_role,
+            "data": {
+                "id": str(instruction.id),
+                "sender_id": str(instruction.sender_id) if instruction.sender_id else None,
+                "message": instruction.message,
+                "created_at": instruction.created_at.isoformat(),
+            },
+        }
+    )
+    return instruction
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# POST /api/doctor/broadcast
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.post("/broadcast", response_model=InstructionResponse, status_code=201)
+def create_broadcast_message(
+    payload: InstructionCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = _doctor_only,
+):
+    """
+    Dashboard-level broadcast — same `instructions` table, patient_id left
+    null so it is not tied to any one patient.
+    """
+
+    instruction = InstructionRepo(db).create(
+        {
+            "sender_id": current_user.id,
+            "recipient_role": payload.recipient_role,
+            "patient_id": None,
+            "message": payload.message,
+        }
+    )
+    event_bus.publish(
+        {
+            "event": "instruction",
+            "patient_id": None,
+            "recipient_role": instruction.recipient_role,
+            "data": {
+                "id": str(instruction.id),
+                "sender_id": str(instruction.sender_id) if instruction.sender_id else None,
+                "message": instruction.message,
+                "created_at": instruction.created_at.isoformat(),
+            },
+        }
+    )
+    return instruction
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# GET /api/doctor/appointments
+# ─────────────────────────────────────────────────────────────────────────────
+
+@router.get("/appointments", response_model=List[AppointmentResponse])
+def get_doctor_appointments(
+    db: Session = Depends(get_db), current_user: User = _doctor_only
+):
+    """
+    Read-only — the doctor's own booked appointments (Phase 1 `appointments`
+    table). No create/edit here; Admin manages appointments in a later phase.
+    """
+    rows = AppointmentRepo(db).get_by_doctor(current_user.id)
+    result: List[AppointmentResponse] = []
+    for a in rows:
+        patient = db.query(Patient).filter(Patient.id == a.patient_id).first()
+        result.append(
+            AppointmentResponse(
+                id=a.id,
+                patient_id=a.patient_id,
+                patient_name=patient.name if patient else "Unknown",
+                bed_number=patient.bed_number if patient else "—",
+                date=a.date.isoformat(),
+                time=a.time.strftime("%H:%M"),
+                status=a.status,
+            )
+        )
+    return result

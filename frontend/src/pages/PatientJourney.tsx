@@ -2,7 +2,7 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Activity, ChevronDown, ChevronUp } from 'lucide-react'
 import { usePolling } from '../hooks/usePolling'
-import { getPatient, getLatestPrediction, getTimeline, getPatientJourney, get24hrReport } from '../api'
+import { getPatient, getLatestPrediction, getTimeline, getPatientJourney } from '../api'
 import RiskBadge from '../components/RiskBadge'
 import RiskChart from '../components/RiskChart'
 import Report24hr from '../components/Report24hr'
@@ -17,7 +17,7 @@ function formatTime(isoString: string | null | undefined): string {
   })
 }
 
-function formatDuration(admittedAt) {
+function formatDuration(admittedAt: string | null | undefined) {
   if (!admittedAt) return ''
   const diff = Date.now() - new Date(admittedAt).getTime()
   const days  = Math.floor(diff / 86400000)
@@ -34,7 +34,7 @@ const eventColors = {
   CURRENT:      { bg: 'bg-purple-50', border: 'border-purple-200', dot: 'bg-purple-500' },
 }
 
-function VitalRow({ label, value, unit }) {
+function VitalRow({ label, value, unit }: { label: string; value: number | string | null | undefined; unit: string }) {
   if (value == null) return null
   return (
     <div className="flex justify-between py-1.5 border-b border-gray-50">
@@ -46,9 +46,9 @@ function VitalRow({ label, value, unit }) {
   )
 }
 
-function EventCard({ event }) {
+export function EventCard({ event }: { event: any }) {
   const [expanded, setExpanded] = useState(false)
-  const colors = eventColors[event.type] ?? eventColors.CURRENT
+  const colors = eventColors[event.type as keyof typeof eventColors] ?? eventColors.CURRENT
   const d      = event.details ?? {}
 
   return (
@@ -140,7 +140,7 @@ function EventCard({ event }) {
 }
 
 export default function PatientJourney() {
-  const { id }   = useParams()
+  const { id } = useParams() as { id: string }
   const navigate = useNavigate()
   const [activeSection, setActiveSection] = useState('overview')
 
@@ -172,7 +172,7 @@ export default function PatientJourney() {
     { id: 'summary',   label: 'Clinical Summary'   },
   ]
 
-  const scrollTo = (sectionId) => {
+  const scrollTo = (sectionId: string) => {
     setActiveSection(sectionId)
     document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' })
   }
@@ -273,7 +273,7 @@ export default function PatientJourney() {
             </div>
           )}
 
-          <div id="report24"><Report24hr patientId={id} /></div>
+          <div id="report24"><Report24hr patientId={id as string} /></div>
 
           {prediction.top_features && prediction.top_features.length > 0 && (
             <div id="shap" className="bg-white rounded-xl border border-gray-200 p-5">
@@ -286,7 +286,7 @@ export default function PatientJourney() {
             <div id="recs" className="bg-blue-50 rounded-xl border border-blue-200 p-5">
               <h2 className="font-semibold text-blue-800 mb-4">AI Recommendations</h2>
               <div className="space-y-2">
-                {recs.map((rec, i) => (
+                {recs.map((rec: string, i: number) => (
                   <div key={i} className="flex items-start gap-2">
                     <span className="text-blue-400 mt-0.5 text-sm">•</span>
                     <p className="text-sm text-blue-700">{rec}</p>

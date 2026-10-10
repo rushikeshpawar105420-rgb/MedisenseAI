@@ -58,3 +58,33 @@ export interface TopFeature {
   direction: string
   is_abnormal: boolean
 }
+
+// ─── Instructions ────────────────────────────────────────────────────────
+
+export type RecipientRole = 'NURSE' | 'ADMIN'
+
+export interface Instruction {
+  id: string
+  sender_id: string | null
+  recipient_role: RecipientRole | null
+  patient_id: string | null
+  message: string
+  created_at: string
+}
+
+export interface InstructionCreatePayload {
+  message: string
+  recipient_role: RecipientRole
+}
+
+// ─── Appointments ────────────────────────────────────────────────────────
+
+export interface DoctorAppointment {
+  id: string
+  patient_id: string
+  patient_name: string
+  bed_number: string
+  date: string   // YYYY-MM-DD
+  time: string   // HH:MM
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW'
+}

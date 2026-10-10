@@ -23,7 +23,12 @@ function formatFull(isoString: string): string {
   return d.toLocaleString('en-IN')
 }
 
-export default function RiskChart({ data }) {
+interface RiskChartPoint {
+  time: string
+  probability: number
+}
+
+export default function RiskChart({ data }: { data: RiskChartPoint[] }) {
   if (!data || data.length === 0) return null
 
   return (
@@ -50,7 +55,7 @@ export default function RiskChart({ data }) {
             width={40}
           />
           <Tooltip
-            formatter={(v) => [(v * 100).toFixed(1) + '%', 'Sepsis Risk']}
+            formatter={(v) => [(Number(v) * 100).toFixed(1) + '%', 'Sepsis Risk']}
             labelFormatter={(label) => 'Time: ' + formatFull(label)}
             contentStyle={{ fontSize: 12 }}
           />

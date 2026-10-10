@@ -4,25 +4,26 @@ import { usePolling } from '../hooks/usePolling'
 import { getOpenAlerts, acknowledgeAlert, resolveAlert } from '../api'
 import { useAuth } from '../context/AuthContext'
 import UserBadge from '../components/UserBadge'
+import type { ICUAlert } from '../types'
 
 export default function Alerts() {
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { data, refetch } = usePolling(getOpenAlerts, 30000)
+  const { data, refetch } = usePolling<ICUAlert[]>(getOpenAlerts, 30000)
   const alerts = data ?? []
 
   const canResolve = user?.role === 'DOCTOR' || user?.role === 'ADMIN'
 
-  const handleAck = async (id) => {
+  const handleAck = async (id: string) => {
     await acknowledgeAlert(id, user?.full_name)
     refetch()
   }
 
-  const handleResolve = async (id) => {
+  const handleResolve = async (id: string) => {
     await resolveAlert(id)
     refetch()
   }
-
+  
   return (
     <div className="min-h-screen bg-gray-50">
       <div className="bg-white border-b border-gray-200 px-6 py-4">

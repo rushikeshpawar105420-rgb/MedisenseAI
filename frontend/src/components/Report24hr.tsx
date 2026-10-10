@@ -2,8 +2,7 @@
 import { get24hrReport, getPatientJourney } from '../api'
 import {
   TrendingUp, TrendingDown, Minus, AlertTriangle, Activity,
-  ChevronDown, ChevronUp, Clock, MapPin, Heart, Thermometer,
-  Wind, Droplets
+  ChevronDown, ChevronUp, Clock, MapPin
 } from 'lucide-react'
 import RiskBadge from './RiskBadge'
 import ShapFactorList from './ShapFactorList'

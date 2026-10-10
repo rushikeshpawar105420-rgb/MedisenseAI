@@ -7,7 +7,7 @@ import RiskChart from '../components/RiskChart'
 import Report24hr from '../components/Report24hr'
 
 export default function PatientDetail() {
-  const { id } = useParams()
+  const { id } = useParams() as { id: string }
   const navigate = useNavigate()
 
   const { data: patient } = usePolling(() => getPatient(id), 30000)
@@ -71,7 +71,7 @@ export default function PatientDetail() {
           <div className="bg-white rounded-xl border border-gray-200 p-5">
             <h2 className="font-semibold text-gray-700 mb-4">Top Contributing Factors</h2>
             <div className="space-y-3">
-              {prediction.top_features.map((f, i) => (
+              {prediction.top_features.map((f: any, i: number) => (
                 <div key={i}>
                   <div className="flex justify-between text-sm mb-1">
                     <span className="text-gray-600 font-medium">{f.feature}</span>
@@ -90,7 +90,7 @@ export default function PatientDetail() {
             </div>
           </div>
         )}
-        <Report24hr patientId={id} />
+        <Report24hr patientId={id as string} />
       </div>
     </div>
   )

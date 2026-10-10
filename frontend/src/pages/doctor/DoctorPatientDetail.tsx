@@ -19,6 +19,8 @@ import { ArrowLeft, Activity } from 'lucide-react'
 
 import DoctorSummaryCard from '../../components/doctor/DoctorSummaryCard'
 import DoctorRiskBadge   from '../../components/doctor/DoctorRiskBadge'
+import SendInstructionModal from '../../components/doctor/SendInstructionModal'
+import { MessageSquarePlus } from 'lucide-react'
 
 // Reuse existing shared components (no duplication)
 import RiskChart      from '../../components/RiskChart'
@@ -73,6 +75,7 @@ export default function DoctorPatientDetail() {
   const { patientId } = useParams<{ patientId: string }>()
   const navigate      = useNavigate()
   const [activeNav, setActiveNav] = useState('summary')
+  const [showInstructionModal, setShowInstructionModal] = useState(false)
 
   // Stable function refs for usePoll
   const fetchPatient  = useCallback(() => getDoctorPatient(patientId!), [patientId])
@@ -166,7 +169,23 @@ export default function DoctorPatientDetail() {
 
           {/* 1. Patient Summary */}
           <div id="summary">
+            <div className="flex justify-end mb-2">
+              <button
+                onClick={() => setShowInstructionModal(true)}
+                className="flex items-center gap-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white px-3 py-2 rounded-lg"
+              >
+                <MessageSquarePlus size={13} />
+                Send Instruction
+              </button>
+            </div>
             <DoctorSummaryCard patient={patient} />
+            {showInstructionModal && (
+              <SendInstructionModal
+                patientId={patientId!}
+                patientName={patient.name}
+                onClose={() => setShowInstructionModal(false)}
+              />
+            )}
           </div>
 
           {/* 2. Risk Timeline */}

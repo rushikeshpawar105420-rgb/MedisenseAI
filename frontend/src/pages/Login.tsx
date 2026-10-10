@@ -3,8 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Activity, Lock } from 'lucide-react'
 import { useAuth, type Role } from '../context/AuthContext'
 
+
 function homeRouteForRole(role: Role) {
-  return role === 'DOCTOR' || role === 'ADMIN' ? '/doctor/dashboard' : '/'
+  if (role === 'ADMIN') return '/admin/dashboard'
+  if (role === 'DOCTOR') return '/doctor/dashboard'
+  if (role === 'NURSE') return '/nurse/dashboard'
+  return '/'
 }
 
 export default function Login() {

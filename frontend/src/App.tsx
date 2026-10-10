@@ -22,6 +22,14 @@ import Alerts       from './pages/Alerts'
 import DoctorDashboard    from './pages/doctor/DoctorDashboard'
 import DoctorPatientDetail from './pages/doctor/DoctorPatientDetail'
 
+
+// ── Admin pages (new, Phase 3) ──────────────────────────────────────────────
+import AdminDashboard from './pages/admin/AdminDashboard'
+
+// ── Nurse pages (new, Phase 5) ───────────────────────────────────────────────
+import NurseDashboard from './pages/nurse/NurseDashboard'
+
+
 export default function App() {
   return (
     <AuthProvider>
@@ -29,8 +37,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
 
-          {/* ── Admin/nurse routes (unchanged UI, now behind login) ── */}
-          <Route path="/" element={<RouteGuard><Dashboard /></RouteGuard>} />
+          {/* ── Legacy shared route (now bounces ADMIN and NURSE to their dedicated dashboards) ── */}
+          <Route path="/" element={<RouteGuard adminHome="/admin/dashboard" nurseHome="/nurse/dashboard"><Dashboard /></RouteGuard>} />
           <Route path="/patient/:id" element={<RouteGuard><PatientJourney /></RouteGuard>} />
           <Route path="/alerts" element={<RouteGuard><Alerts /></RouteGuard>} />
 
@@ -48,6 +56,26 @@ export default function App() {
             element={
               <RouteGuard allowedRoles={['DOCTOR', 'ADMIN']}>
                 <DoctorPatientDetail />
+              </RouteGuard>
+            }
+          />
+
+          {/* ── Admin route (new, Phase 3) — ADMIN only ── */}
+          <Route
+            path="/admin/dashboard"
+            element={
+              <RouteGuard allowedRoles={['ADMIN']}>
+                <AdminDashboard />
+              </RouteGuard>
+            }
+          />
+
+          {/* ── Nurse route (new, Phase 5) — NURSE/ADMIN only ── */}
+          <Route
+            path="/nurse/dashboard"
+            element={
+              <RouteGuard allowedRoles={['NURSE', 'ADMIN']}>
+                <NurseDashboard />
               </RouteGuard>
             }
           />

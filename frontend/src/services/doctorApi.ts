@@ -7,6 +7,7 @@
  */
 
 import { apiClient as api, getAuthToken } from '../api/client'
+import type { InstructionCreatePayload } from '../types/doctor'
 
 // ─── Patient list ──────────────────────────────────────────────────────────
 export const getDoctorPatients = () =>
@@ -39,3 +40,14 @@ export const getDoctorAlerts = () =>
 // always reflects the current token.
 export const getDoctorAlertsWsUrl = () =>
   `ws://localhost:8000/api/doctor/ws/alerts?token=${encodeURIComponent(getAuthToken() ?? '')}`
+
+// ─── Instructions ───────────────────────────────────────────────────────────
+export const sendPatientInstruction = (patientId: string, payload: InstructionCreatePayload) =>
+  api.post(`/doctor/patient/${patientId}/instruction`, payload).then(r => r.data)
+
+export const sendBroadcastMessage = (payload: InstructionCreatePayload) =>
+  api.post('/doctor/broadcast', payload).then(r => r.data)
+
+// ─── Appointments (read-only) ────────────────────────────────────────────────
+export const getDoctorAppointments = () =>
+  api.get('/doctor/appointments').then(r => r.data)

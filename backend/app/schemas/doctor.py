@@ -125,3 +125,59 @@ class DoctorAlertResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+from pydantic import field_validator  # noqa: E402
+
+class InstructionCreateRequest(BaseModel):
+    message: str
+    recipient_role: str  # "NURSE" or "ADMIN" — doctors cannot address other doctors
+
+    @field_validator("message")
+    @classmethod
+    def _message_not_blank(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("message cannot be blank")
+        if len(v) > 1000:
+            raise ValueError("message must be 1000 characters or fewer")
+        return v.strip()
+
+    @field_validator("recipient_role")
+    @classmethod
+    def _valid_recipient_role(cls, v: str) -> str:
+        v = (v or "").upper().strip()
+        if v not in ("NURSE", "ADMIN"):
+            raise ValueError("recipient_role must be NURSE or ADMIN")
+        return v
+
+
+class InstructionResponse(BaseModel):
+    id: uuid.UUID
+    sender_id: Optional[uuid.UUID] = None
+    recipient_role: Optional[str] = None
+    patient_id: Optional[uuid.UUID] = None
+    message: str
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def serialize_created_at(self, dt: datetime) -> str:
+        return _serialize_dt(dt)  # type: ignore[return-value]
+
+    class Config:
+        from_attributes = True
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Appointments  (GET /api/doctor/appointments)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class AppointmentResponse(BaseModel):
+    id: uuid.UUID
+    patient_id: uuid.UUID
+    patient_name: str
+    bed_number: str
+    date: str   # ISO date (YYYY-MM-DD)
+    time: str   # HH:MM
+    status: str
+
+    class Config:
+        from_attributes = True

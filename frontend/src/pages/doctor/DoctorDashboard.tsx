@@ -11,10 +11,15 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Activity, Users, AlertTriangle, Wifi, WifiOff } from 'lucide-react'
+
+import { useState } from 'react'
 import { useDoctorPatients } from '../../hooks/useDoctorPatients'
 import { useDoctorAlerts }   from '../../hooks/useDoctorAlerts'
+import { useDashboardEvents } from '../../hooks/useDashboardEvents'
 import DoctorPatientTable    from '../../components/doctor/DoctorPatientTable'
 import DoctorAlertPopup      from '../../components/doctor/DoctorAlertPopup'
+import DoctorAppointments    from '../../components/doctor/DoctorAppointments'
+import BroadcastMessageModal from '../../components/doctor/BroadcastMessageModal'
 import UserBadge             from '../../components/UserBadge'
 
 // ── Stat card ──────────────────────────────────────────────────────────────
@@ -40,11 +45,21 @@ function StatCard({
 // ── Page ───────────────────────────────────────────────────────────────────
 export default function DoctorDashboard() {
   const navigate = useNavigate()
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false)
 
-  const { patients, loading, error } = useDoctorPatients()
+
+  const { patients, loading, error, refetch: refetchPatients } = useDoctorPatients()
   const {
     alerts, newAlert, clearNewAlert, badgeCount, wsConnected,
   } = useDoctorAlerts()
+
+  // Phase 6 — cross-dashboard sync: an Admin patient_status change or a
+  // new instruction refetches immediately instead of waiting up to 30s.
+  const [apptRefreshSignal, setApptRefreshSignal] = useState(0)
+  useDashboardEvents((event) => {
+    if (event.event === 'patient_status') refetchPatients()
+    if (event.event === 'appointment') setApptRefreshSignal(s => s + 1)
+  })
 
   const stats = useMemo(() => ({
     total:    patients.length,
@@ -82,6 +97,14 @@ export default function DoctorDashboard() {
               {wsConnected ? <Wifi size={11} /> : <WifiOff size={11} />}
               {wsConnected ? 'Live' : 'Polling'}
             </span>
+
+            {/* Broadcast message */}
+            <button
+              onClick={() => setShowBroadcastModal(true)}
+              className="text-xs text-gray-500 hover:text-gray-700 px-3 py-2 rounded-lg border border-gray-200 hover:bg-gray-50"
+            >
+              Broadcast
+            </button>
 
             {/* Navigate to Admin */}
             <button
@@ -130,6 +153,7 @@ export default function DoctorDashboard() {
             <p className="text-red-600 font-medium">{error}</p>
             <p className="text-red-400 text-sm mt-1">Check backend connection and retry.</p>
           </div>
+
         ) : (
           <DoctorPatientTable patients={patients} />
         )}
@@ -137,7 +161,14 @@ export default function DoctorDashboard() {
         <p className="text-xs text-gray-400 text-center">
           Patient list auto-refreshes every 30 seconds · sorted by risk score DESC
         </p>
+
+        {/* Appointments (read-only) */}
+        <DoctorAppointments refreshSignal={apptRefreshSignal} />
       </div>
+
+      {showBroadcastModal && (
+        <BroadcastMessageModal onClose={() => setShowBroadcastModal(false)} />
+      )}
     </div>
   )
 }

@@ -5,16 +5,19 @@ import { usePolling } from '../hooks/usePolling'
 import { getPatients, getLatestPrediction, getOpenAlerts } from '../api'
 import PatientCard from '../components/PatientCard'
 import UserBadge from '../components/UserBadge'
+import type { Patient, Prediction, ICUAlert } from '../types'
+
+
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { data: patients } = usePolling(getPatients, 30000)
-  const { data: alerts } = usePolling(getOpenAlerts, 30000)
-  const [predictions, setPredictions] = useState({})
+  const { data: patients } = usePolling<Patient[]>(getPatients, 30000)
+  const { data: alerts } = usePolling<ICUAlert[]>(getOpenAlerts, 30000)
+  const [predictions, setPredictions] = useState<Record<string, Prediction>>({})
 
   useEffect(() => {
     if (!patients) return
-    patients.forEach((p) => {
+    patients.forEach((p: Patient) => {
       getLatestPrediction(p.id)
         .then(pred => setPredictions(prev => ({ ...prev, [p.id]: pred })))
         .catch(() => {})
@@ -78,7 +81,7 @@ export default function Dashboard() {
           ))}
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {patients?.map(p => (
+          {patients?.map((p: Patient) => (
             <PatientCard
               key={p.id}
               patient={p}
